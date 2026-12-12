@@ -57,19 +57,30 @@ uv run --env-file .env python -m anemos.db.seed
 ```
 
 `--wait` returns once Postgres is healthy. The seed prints
-`Seeded: room_types 4, rooms 14, seasons 3, room_rates 12, season_periods 5, min_stay_rules 7`
+`Seeded: room_types 4, rooms 14, seasons 3, room_rates 12, season_periods 5, min_stay_rules 7, extra_bed_rates 2, policy_chunks 27`
 and can be run again safely.
+
+**After pulling new code, run the migrate and seed commands again.** Later weeks add
+tables and seed rows (extra-bed rates in week 2, policy chunks in week 5); a database
+seeded earlier is missing them, and runs cannot route without the full hotel data.
 
 ## Run the owner's UI locally
 
 In `.env`, set `ANEMOS_OWNER_PASSWORD` to a password of your own (at least 12
-characters); the API refuses to start without it. Then, after the setup above, fill a
-demo inbox. It uses no model, no API key and costs nothing: a stand-in answers from the
-labelled demo emails. Running it again stores nothing twice.
+characters); the API refuses to start without it. Then bring the database up to date and
+fill a demo inbox: 8 fictional emails, each run through extraction, routing and the agent
+(5 drafts, 2 escalations, 1 set aside). It uses no model, no API key and costs nothing: a
+stand-in answers from the labelled demo emails.
 
 ```sh
+uv run --env-file .env python -m anemos.db.migrate
+uv run --env-file .env python -m anemos.db.seed
 uv run --env-file .env python -m anemos.demo_inbox
 ```
+
+Running the demo again stores nothing twice, and finishes any demo email an interrupted
+run left unfinished (Ctrl+C, a closed terminal). If the hotel data is incomplete, it
+stores nothing and prints the seed command to run.
 
 Start the API in one terminal (it listens on 127.0.0.1:8000 only):
 
