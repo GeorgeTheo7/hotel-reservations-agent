@@ -38,11 +38,17 @@ def dev_database_name() -> str:
     return str(conninfo_to_dict(database_url())["dbname"])
 
 
+# CREATE DATABASE copies the template and syncs it to disk: seconds normally, but 4-15 s
+# when the Docker disk is slow, where the app's 30 s limit cut it off (NOTES 2026-12-12).
+# Only this connection waits longer; the app's connections keep 30 s.
+ADMIN_STATEMENT_TIMEOUT_MS = 120_000
+
+
 def recreate_database(name: str) -> str:
     """Drop and create database `name`; return its conninfo. Only `*_test` names allowed."""
     if not name.endswith("_test"):
         raise ValueError(f"refusing to recreate {name!r}: test database names end in _test")
-    with connect(autocommit=True) as admin:
+    with connect(autocommit=True, statement_timeout_ms=ADMIN_STATEMENT_TIMEOUT_MS) as admin:
         admin.execute(
             sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
         )
