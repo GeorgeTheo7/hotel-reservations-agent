@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from anemos import graph as graph_module
 from anemos import run as run_module
 from anemos.clock import FixedClock
 from anemos.email_cases import load_cases
@@ -110,6 +111,51 @@ def test_a_bug_in_the_final_write(
                             " AND event = 'email.escalated'", (email_id,)).fetchone()  # type: ignore[misc]  # fmt: skip
     conn.commit()
     assert detail.startswith("final write failed after the loop ended (draft)")
+
+
+def test_a_bug_in_routing(
+    committed_db: CommittedDb, tmp_path: Path, ended_once: EndedOnce,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    """The owner's dev database (NOTES 2026-11-18): an error in routing left the email
+    `processing`. Any error after the claim ends the run SYSTEM_ERROR, naming the node."""
+
+    def broken(*_: object, **__: object) -> None:
+        raise ValueError("extra-bed rates must cover every band")
+
+    monkeypatch.setattr(run_module, "route", broken)
+    email_id, outcome = go(committed_db, "el-pets-policy", lambda _: [], tmp_path)
+    assert outcome == "escalated"
+    assert ended_once(email_id) == "email.escalated"
+    assert codes(committed_db, email_id) == ("escalated", ["SYSTEM_ERROR"])
+    conn = committed_db.connect()
+    [detail] = conn.execute("SELECT output ->> 'detail' FROM audit_log WHERE email_id = %s"
+                            " AND event = 'email.escalated'", (email_id,)).fetchone()  # type: ignore[misc]  # fmt: skip
+    conn.commit()
+    assert detail == "store_and_route failed: ValueError: extra-bed rates must cover every band"
+
+
+def test_a_bug_after_the_owner_moved_the_email_is_not_escalated_over(
+    committed_db: CommittedDb, tmp_path: Path, ended_once: EndedOnce,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    """The error hits once routing has committed (D71 phase 1) and the owner has
+    already escalated the email: the database wins (D75), the run is discarded."""
+    email_id = 1  # the first email of the emptied database (RESTART IDENTITY)
+
+    def broken(*_: object, **__: object) -> None:
+        other = committed_db.connect()
+        other.execute("UPDATE emails SET status = 'escalated', reason_codes = '{MODEL}'"
+                      " WHERE id = %s", (email_id,))  # fmt: skip
+        other.commit()
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(graph_module, "load_facts", broken)
+    stored_id, outcome = go(committed_db, "el-pets-policy", lambda _: [], tmp_path)
+    assert stored_id == email_id
+    assert outcome == "discarded"
+    assert ended_once(email_id) == "run.discarded"
+    assert codes(committed_db, email_id) == ("escalated", ["MODEL"])
 
 
 def test_a_discard_during_the_loop(committed_db: CommittedDb, tmp_path: Path,

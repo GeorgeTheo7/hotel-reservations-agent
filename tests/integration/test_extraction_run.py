@@ -180,7 +180,8 @@ def test_an_email_changed_during_the_call_discards_the_run(
 
 
 def test_finish_runs_in_the_final_transaction(committed_db: CommittedDb, tmp_path: Path) -> None:
-    """If finish fails, the stored extraction goes with it: one transaction."""
+    """If finish fails, the stored extraction goes with it: one transaction. The run
+    then ends SYSTEM_ERROR (D74), not with the email left `processing`."""
     email_id, clock = stored(committed_db, CASE)
     gold = CASE.gold_output()
     assert gold is not None
@@ -189,9 +190,11 @@ def test_finish_runs_in_the_final_transaction(committed_db: CommittedDb, tmp_pat
         raise RuntimeError("drafting failed")
 
     llm, _ = make_llm(committed_db, [Answer(gold)], clock, tmp_path)
-    with pytest.raises(RuntimeError, match="drafting failed"):
-        process_email(committed_db.connect, clock, llm, email_id, finish=broken)
+    result = process_email(committed_db.connect, clock, llm, email_id, finish=broken)
+    assert result.outcome == "escalated"
     assert one(committed_db, "SELECT count(*) FROM requests") == (0,)
+    assert one(committed_db, "SELECT status, reason_codes FROM emails") == (
+        "escalated", ["SYSTEM_ERROR"])  # fmt: skip
 
 
 # --- failures escalate SYSTEM_ERROR (D49) ---------------------------------------------

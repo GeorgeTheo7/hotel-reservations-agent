@@ -27,8 +27,15 @@ the transcript, the loop's counter and facts. The connection, the clock, the mod
 the objects the final write needs are in `RunContext`, never in the state; a resumed run
 rebuilds them (`resume_run`, anemos.agent.evidence). The database is the source of
 truth (D51): a resume reads the email's status first and does nothing if it disagrees.
+
+**An unexpected error** (an `Exception`) in any node after the claim ends the run
+`SYSTEM_ERROR` (D49, D74): the email never stays `processing` because of a bug. The
+detail names the node and the error; it is audited with the escalation. A refused claim
+still raises (not this run's email), and a stopped process (`BaseException`, Ctrl+C)
+leaves the email `processing` for resume (D71).
 """
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
@@ -93,6 +100,8 @@ from anemos.summary import Summary, summarise, wanted
 type Conn = psycopg.Connection[TupleRow]
 type Connect = Callable[[], Conn]
 type Outcome = Literal["finished", "escalated", "discarded"]
+
+log = logging.getLogger("anemos.graph")
 
 CLAIM, EXTRACT, STORE_AND_ROUTE = "claim", "extract", "store_and_route"
 FINAL_WRITE, AWAIT_OWNER = "final_write", "await_owner"
@@ -352,7 +361,12 @@ def run_email(
         graph = _build(saver)
         if graph.get_state(thread(email_id)).values:
             raise RuntimeError(f"email {email_id} already has a run (thread exists)")
-        final = graph.invoke({"email_id": email_id}, thread(email_id), context=ctx)
+        try:
+            final = graph.invoke({"email_id": email_id}, thread(email_id), context=ctx)
+        except Exception as exc:
+            if ctx.claimed is None:  # the claim refused it: not this run's email
+                raise
+            return _ended_by_error(graph, ctx, email_id, exc)
     return _result(email_id, cast(RunState, final))
 
 
@@ -395,7 +409,10 @@ def resume_run(
                 assert not isinstance(hits, str) and not isinstance(quotes, str)
                 ctx.loop.hits, ctx.loop.quotes = hits, quotes
         conn.commit()
-        final = graph.invoke(None, thread(email_id), context=ctx)
+        try:
+            final = graph.invoke(None, thread(email_id), context=ctx)
+        except Exception as exc:
+            return _ended_by_error(graph, ctx, email_id, exc)
     return _result(email_id, cast(RunState, final))
 
 
@@ -420,6 +437,31 @@ def thread_snapshot(connect: Connect, email_id: int) -> StateSnapshot:
     `interrupts` while it waits for the owner (tests; the week-10 tidy-up)."""
     with checkpointer(connect) as saver:
         return _build(saver).get_state(thread(email_id))
+
+
+def _ended_by_error(
+    graph: CompiledStateGraph[RunState, RunContext, RunState, RunState], ctx: RunContext,
+    email_id: int, exc: Exception,
+) -> RunResult:  # fmt: skip
+    """A node raised: escalate SYSTEM_ERROR under the sender lock if the email is still
+    `processing` (else the database wins: discarded). The thread keeps its last
+    checkpoint (the week-10 tidy-up ends it); resume skips it, the email being escalated."""
+    log.exception("run of email %s failed", email_id)
+    conn, claimed = ctx.conn, ctx.claimed
+    assert claimed is not None
+    conn.rollback()
+    snapshot = graph.get_state(thread(email_id))
+    node = ", ".join(snapshot.next) or "?"
+    lock_sender(conn, claimed.from_address)
+    row = conn.execute("SELECT status FROM emails WHERE id = %s FOR UPDATE", (email_id,)).fetchone()
+    if row is None or row[0] != EmailStatus.PROCESSING:
+        conn.rollback()
+        discarded(conn, ctx.clock, email_id, str(None if row is None else row[0]), step=node)
+        return _result(email_id, cast(RunState, {**snapshot.values, "outcome": "discarded"}))
+    escalate_system_error(conn, ctx.clock.now(), email_id,
+                          f"{node} failed: {type(exc).__name__}: {exc}")  # fmt: skip
+    conn.commit()
+    return _result(email_id, cast(RunState, {**snapshot.values, "outcome": "escalated"}))
 
 
 def _start_agent(ctx: RunContext, start: AgentStart) -> None:
