@@ -6,6 +6,7 @@ synchronous.
 """
 
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -15,6 +16,7 @@ from anemos.api.auth import OwnerAuth, auth_from_env
 from anemos.api.deps import Connect, Unauthenticated
 from anemos.api.security import SECURITY_HEADERS, guard_and_headers
 from anemos.api.transactions import record_after_rollback
+from anemos.api.ui import UI_DIR, serve_ui
 from anemos.audit import AuditEvent
 from anemos.clock import Clock, SystemClock
 from anemos.db.connection import connect as db_connect
@@ -27,7 +29,10 @@ log = logging.getLogger("anemos.api")
 API_PREFIX = "/api"
 
 
-def create_app(connect: Connect, clock: Clock, auth: OwnerAuth) -> FastAPI:
+def create_app(
+    connect: Connect, clock: Clock, auth: OwnerAuth, ui_dir: Path | None = None
+) -> FastAPI:
+    """`ui_dir`: a built UI to serve at / (D83, anemos.api.ui); None: the API only."""
     # D82: no /docs, /redoc or /openapi.json; tests read the schema with app.openapi().
     app = FastAPI(title="Hotel Anemos owner API", docs_url=None, redoc_url=None,
                   openapi_url=None)  # fmt: skip
@@ -38,6 +43,7 @@ def create_app(connect: Connect, clock: Clock, auth: OwnerAuth) -> FastAPI:
     app.include_router(session.router, prefix=API_PREFIX)
     app.include_router(reads.router, prefix=API_PREFIX)
     app.include_router(actions.router, prefix=API_PREFIX)
+    serve_ui(app, ui_dir)  # after every API route: it only takes what they did not
     app.add_exception_handler(Unauthenticated, _unauthenticated)
     app.add_exception_handler(ActionRefused, _refused)
     app.add_exception_handler(NotFound, _not_found)
@@ -47,8 +53,9 @@ def create_app(connect: Connect, clock: Clock, auth: OwnerAuth) -> FastAPI:
 
 def production_app() -> FastAPI:
     """DATABASE_URL, the system clock and the owner password from the environment;
-    for `python -m anemos.api`. Without ANEMOS_OWNER_PASSWORD it refuses to start."""
-    return create_app(lambda: db_connect(), SystemClock(), auth_from_env())
+    for `python -m anemos.api`. Without ANEMOS_OWNER_PASSWORD it refuses to start.
+    Serves web/dist at / when it has been built (D83)."""
+    return create_app(lambda: db_connect(), SystemClock(), auth_from_env(), UI_DIR)
 
 
 REFUSED_EVENT: dict[Entity, AuditEvent] = {

@@ -104,7 +104,23 @@ as they will in production). If the login is accepted but the UI says the browse
 not send the cookie back, set `ANEMOS_COOKIE_SECURE=false` in `.env` and restart the
 API; this is for local development only.
 
-UI checks (from `web/`): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+UI checks (from `web/`): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`,
+then `npm run check-dist` (the built page has no inline script or style, so the
+Content-Security-Policy allows it).
+
+### Run the built UI from the API (one port)
+
+Build the UI once, then start only the API and open <http://127.0.0.1:8000>:
+
+```sh
+cd web && npm run build && cd ..
+uv run --env-file .env python -m anemos.api
+```
+
+The API serves `web/dist` at `/` with the same security headers as every API answer;
+screens such as `/holds` load the UI, a missing file is a 404, and nothing under `/api`
+is ever answered by the UI. Rebuild after changing the UI. Without `web/dist` the API
+runs alone, as above.
 
 Model calls (from week 4) are capped by `ANEMOS_LLM_BUDGET_USD` in `.env` (default
 $2.00, counted in the git-ignored `var/llm_spend.jsonl`). Set a hard monthly usage limit

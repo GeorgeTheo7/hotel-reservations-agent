@@ -108,3 +108,5 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: The built page fits the CSP (no inline script or style, D83)
+        run: npm run check-dist

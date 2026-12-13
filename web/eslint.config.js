@@ -16,4 +16,10 @@ export default defineConfig(
   },
   reactHooks.configs.flat.recommended,
   { files: ["eslint.config.js"], extends: [tseslint.configs.disableTypeChecked] },
+  {
+    // Node scripts (outside the TS project): no type-aware rules; Node's globals.
+    files: ["scripts/**/*.mjs"],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: { console: "readonly", process: "readonly" } },
+  },
 );
