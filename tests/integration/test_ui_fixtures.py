@@ -3,7 +3,10 @@
 The demo inbox (gold client, no model) is filled into the emptied commit-test database
 under a fixed clock; one draft is approved and one rejected through the API, so the
 inbox shows several statuses; then the answers the UI's tests use are fetched through
-a logged-in client and rendered as TypeScript modules, `export default <json> satisfies
+a logged-in client. Last, the answers of the owner's actions (D84 (4): the 409s, the
+422 warnings, an edit with warnings, close, reopen) are made through the API after
+every screen was captured, so they change no other fixture. Each answer is rendered
+as a TypeScript module, `export default <json> satisfies
 <Type>;`. `satisfies` makes tsc check every fixture against the UI's response type: a
 field the API dropped, or one the UI does not know, fails the web job's typecheck.
 
@@ -22,18 +25,20 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.types.range import Range
 
 from anemos.api import create_app
 from anemos.api.auth import COOKIE_NAME, OwnerAuth
 from anemos.api.security import CLIENT_HEADER, CLIENT_VALUE
 from anemos.clock import FixedClock
 from anemos.demo_inbox import fill
+from anemos.email_cases import demo_cases
 
 if TYPE_CHECKING:  # tests/ is not a package: the fixture's class is for mypy only
     from conftest import CommittedDb
@@ -49,6 +54,11 @@ APPROVED = "Sea view room in June"  # a quote with a hold: answered
 REJECTED = "November break"  # a decline: closed
 EDITED = "Family stay"  # an ask_info the owner edits: two versions
 OWNER_LINE = "\n\nP.S. We look forward to welcoming you."  # by the owner: no digits
+WARNED = {c.id: c.email.subject for c in demo_cases()}["demo-standard-july-el"]  # pending
+WARNED_LINE = "\n\nΜε 150 € την ημέρα."  # a number not taken from the policies (D77)
+INVALIDATED = "Two rooms in August"  # pending quote: its rooms are booked meanwhile
+CLOSED = "Noise during our stay"  # escalated: the owner marks it handled
+REOPENED = "You have won a free cruise"  # set aside: "not spam"
 DETAILS = {  # fixture name: subject
     "detailGroup.ts": "Δωμάτια για βάπτιση",  # escalated by code, summary adds DISCOUNT
     "detailComplaint.ts": "Noise during our stay",  # escalated by the agent
@@ -108,8 +118,9 @@ def generate(committed_db: CommittedDb, client: Any) -> tuple[dict[str, str], li
         return response.json()
 
     by_subject = {e["subject"]: e for e in ok(api.get("/api/emails"))["items"]}
-    ok(api.post(f"/api/drafts/{by_subject[APPROVED]['draft_id']}/approve", json={"version": 1}))
-    ok(api.post(f"/api/drafts/{by_subject[REJECTED]['draft_id']}/reject"))
+    approved = ok(api.post(f"/api/drafts/{by_subject[APPROVED]['draft_id']}/approve",
+                           json={"version": 1}))  # fmt: skip
+    rejected = ok(api.post(f"/api/drafts/{by_subject[REJECTED]['draft_id']}/reject"))
     edited = ok(api.get(f"/api/emails/{by_subject[EDITED]['id']}"))["draft"]
     body = edited["versions"][0]["body"] + OWNER_LINE
     response = api.post(f"/api/drafts/{edited['id']}/versions",
@@ -134,8 +145,64 @@ def generate(committed_db: CommittedDb, client: Any) -> tuple[dict[str, str], li
     ids = {e["subject"]: e["id"] for e in [*ok(api.get("/api/emails"))["items"], *spam]}
     for name, subject in DETAILS.items():
         files[name] = render("EmailDetail", ok(api.get(f"/api/emails/{ids[subject]}")))
+    files["approveHeld.ts"] = render("ApproveResult", approved)
+    files["rejected.ts"] = render("DraftDecided", rejected)
+    files |= actions(committed_db, api, later, ids)
     tokens = [token for c in (api, later) if (token := c.cookies.get(COOKIE_NAME))]
     return files, tokens
+
+
+def actions(committed_db: CommittedDb, api: Any, later: Any, ids: dict[str, int]) -> dict[str, str]:
+    """The answers of the owner's actions that the UI handles, each made for real."""
+
+    def answer(response: Any, status_code: int) -> Any:
+        assert response.status_code == status_code, response.text
+        return response.json()
+
+    def draft(subject: str) -> Any:
+        return answer(api.get(f"/api/emails/{ids[subject]}"), 200)["draft"]
+
+    def approve(client: Any, draft_id: int, **body: Any) -> Any:
+        return client.post(f"/api/drafts/{draft_id}/approve", json=body)
+
+    files: dict[str, str] = {}
+    edited = draft(EDITED)  # at version 2 since the owner's edit: version 1 is stale
+    files["approveStale.ts"] = render(
+        "ActionError", answer(approve(api, edited["id"], version=1), 409)
+    )
+
+    warned = draft(WARNED)
+    body = warned["versions"][-1]["body"] + WARNED_LINE
+    edit = answer(api.post(f"/api/drafts/{warned['id']}/versions",
+                           json={"body": body, "base_version": 1}), 201)  # fmt: skip
+    assert edit["warnings"], "the edit should raise a guardrail warning"
+    files["editWarnings.ts"] = render("EditResult", edit)
+    files["approveWarnings.ts"] = render(
+        "ActionError", answer(approve(api, warned["id"], version=2), 422)
+    )
+    expired = approve(later, warned["id"], version=2, confirm_warnings=True)  # 73 h later (D42)
+    files["approveExpired.ts"] = render("ActionError", answer(expired, 409))
+
+    quote = draft(INVALIDATED)
+    conn = committed_db.connect()
+    rows = committed_db.rows(conn)
+    for offer in quote["offers"]:  # every room of the offered type taken meanwhile
+        stay = Range(date.fromisoformat(offer["check_in"]), date.fromisoformat(offer["check_out"]),
+                     "[)")  # fmt: skip
+        for (room_id,) in conn.execute("SELECT id FROM rooms WHERE room_type_id = %s",
+                                       (offer["room_type_id"],)).fetchall():  # fmt: skip
+            rows.booking(room_id=room_id, stay=stay)
+    conn.commit()
+    invalidated = approve(api, quote["id"], version=1)
+    files["approveInvalidated.ts"] = render("ActionError", answer(invalidated, 409))
+
+    files["closed.ts"] = render(
+        "EmailMoved", answer(api.post(f"/api/emails/{ids[CLOSED]}/close"), 200)
+    )
+    files["reopened.ts"] = render(
+        "EmailMoved", answer(api.post(f"/api/emails/{ids[REOPENED]}/reopen"), 200)
+    )
+    return files
 
 
 def test_the_ui_fixtures_are_the_api_s_current_answers(

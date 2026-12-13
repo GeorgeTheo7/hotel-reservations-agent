@@ -102,3 +102,44 @@ export interface EmailDetail {
   draft: Draft | null;
   outbox: Outbox | null;
 }
+
+// --- the owner's actions (src/anemos/api/actions.py) ---------------------------------
+
+export interface ApproveResult {
+  outbox_id: number;
+  booking_ids: number[];
+  hold_until: string | null; // set when rooms were held (D9: approval + 48 h)
+}
+
+export interface EditResult {
+  version: number;
+  price_warning: string | null;
+  warnings: string[]; // approval will need confirm_warnings (D63, D77)
+}
+
+export interface DraftDecided {
+  draft_id: number;
+  status: DraftStatus;
+}
+
+export interface EmailMoved {
+  email_id: number;
+  status: EmailStatus;
+}
+
+export interface ActionWarning {
+  check: string;
+  message: string;
+}
+
+/** A refused action's body: 409 (stale_version, expired, invalidated, a refused move)
+ * or 422 (price_warning, guardrail_warning: repeat with confirm_warnings). */
+export interface ActionError {
+  error: string;
+  latest?: number; // stale_version (D67)
+  reasons?: string[]; // invalidated (D44)
+  draft_id?: number; // expired
+  warnings?: ActionWarning[]; // 422
+  message?: string; // price_warning
+  hint?: string; // 422
+}

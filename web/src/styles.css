@@ -256,3 +256,21 @@ a {
 .history ol {
   padding-left: 1.25rem;
 }
+
+.actions {
+  margin: 1.5rem 0;
+}
+
+.confirm {
+  border: 1px solid #b45309;
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  background: #fffbeb;
+}
+
+.actions textarea {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0;
+  font: inherit;
+}

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { Actions, type Notice } from "./Actions";
 import { ApiError, call } from "./api";
 import { STATUS_LABEL, hotelTime } from "./emails";
 import { Link } from "./router";
@@ -39,6 +40,13 @@ type State = { kind: "loading" } | { kind: "found"; email: Detail } | { kind: "f
 
 export function EmailDetail({ id, onUnauthenticated }: { id: number; onUnauthenticated: () => void }) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [loads, setLoads] = useState(0); // +1 reloads the email after an action
+
+  const done = useCallback((next: Notice) => {
+    setNotice(next);
+    setLoads((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -57,7 +65,7 @@ export function EmailDetail({ id, onUnauthenticated }: { id: number; onUnauthent
     return () => {
       current = false;
     };
-  }, [id, onUnauthenticated]);
+  }, [id, onUnauthenticated, loads]);
 
   return (
     <article className="detail">
@@ -70,7 +78,17 @@ export function EmailDetail({ id, onUnauthenticated }: { id: number; onUnauthent
           {state.message}
         </p>
       )}
-      {state.kind === "found" && <Found email={state.email} />}
+      {notice !== null && (
+        <p className={notice.kind === "done" ? "notice" : "error"} role={notice.kind === "done" ? "status" : "alert"}>
+          {notice.text}
+        </p>
+      )}
+      {state.kind === "found" && (
+        <>
+          <Found email={state.email} />
+          <Actions email={state.email} onDone={done} onUnauthenticated={onUnauthenticated} />
+        </>
+      )}
     </article>
   );
 }
