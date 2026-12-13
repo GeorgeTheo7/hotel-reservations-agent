@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { EmailDetail } from "./EmailDetail";
+import { Holds } from "./Holds";
 import { Inbox } from "./Inbox";
 import { Login } from "./Login";
 import { Link, useLocation } from "./router";
@@ -77,7 +78,7 @@ export function App() {
         <>
           <header className="bar">
             <nav>
-              <strong>Hotel Anemos</strong> <Link to="/">Inbox</Link>
+              <strong>Hotel Anemos</strong> <Link to="/">Inbox</Link> <Link to="/holds">Holds</Link>
             </nav>
             <button type="button" onClick={() => void leave()}>
               Log out
@@ -93,10 +94,11 @@ export function App() {
 
 const EMAIL_PATH = /^\/emails\/(\d+)$/;
 
-/** The owner's screens by path: / (inbox, ?status= filter), /emails/<id>. */
+/** The owner's screens by path: / (inbox, ?status= filter), /emails/<id>, /holds. */
 function Screen({ onUnauthenticated }: { onUnauthenticated: () => void }) {
   const { pathname } = useLocation();
   if (pathname === "/") return <Inbox onUnauthenticated={onUnauthenticated} />;
+  if (pathname === "/holds") return <Holds onUnauthenticated={onUnauthenticated} />;
   const email = EMAIL_PATH.exec(pathname);
   if (email?.[1] !== undefined) {
     const id = Number(email[1]);

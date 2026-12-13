@@ -142,4 +142,31 @@ export interface ActionError {
   warnings?: ActionWarning[]; // 422
   message?: string; // price_warning
   hint?: string; // 422
+  current?: string; // transition_refused: the status it is in now
+  wanted?: string; // transition_refused: the status the action asked for
+}
+
+// --- the Holds page (GET /api/holds; D43, D46) -----------------------------------------
+
+export type BookingStatus = "hold" | "confirmed" | "cancelled" | "expired";
+
+export interface Booking {
+  id: number;
+  room_id: number;
+  room_type_id: string;
+  room_type_name: string;
+  check_in: string; // YYYY-MM-DD
+  check_out: string;
+  status: BookingStatus;
+  expires_at: string | null; // holds only
+  past_expiry: boolean; // a hold past expires_at: no longer blocks availability (D22)
+  price_cents: number;
+  email_id: number | null;
+  guest_address: string | null;
+  draft_id: number | null;
+}
+
+export interface BookingMoved {
+  booking_id: number;
+  status: BookingStatus;
 }

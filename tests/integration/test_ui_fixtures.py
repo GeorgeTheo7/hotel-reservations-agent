@@ -75,11 +75,12 @@ HEADER = (
 )
 
 
-def render(type_name: str, body: Any) -> str:
+def render(type_name: str, body: Any, *, many: bool = False) -> str:
+    """`many`: the answer is a list of `type_name` (satisfies Type[])."""
     text = json.dumps(body, indent=2, ensure_ascii=False)
     return (
         f'{HEADER}import type {{ {type_name} }} from "../../types";\n\n'
-        f"export default {text} satisfies {type_name};\n"
+        f"export default {text} satisfies {type_name}{'[]' if many else ''};\n"
     )
 
 
@@ -147,7 +148,11 @@ def generate(committed_db: CommittedDb, client: Any) -> tuple[dict[str, str], li
         files[name] = render("EmailDetail", ok(api.get(f"/api/emails/{ids[subject]}")))
     files["approveHeld.ts"] = render("ApproveResult", approved)
     files["rejected.ts"] = render("DraftDecided", rejected)
+    # The approval's hold (48 h), and the same list past its expiry (D22).
+    files["holds.ts"] = render("Booking", ok(api.get("/api/holds")), many=True)
+    files["holdsLater.ts"] = render("Booking", ok(later.get("/api/holds")), many=True)
     files |= actions(committed_db, api, later, ids)
+    files |= booking_actions(committed_db, api)
     tokens = [token for c in (api, later) if (token := c.cookies.get(COOKIE_NAME))]
     return files, tokens
 
@@ -203,6 +208,31 @@ def actions(committed_db: CommittedDb, api: Any, later: Any, ids: dict[str, int]
         "EmailMoved", answer(api.post(f"/api/emails/{ids[REOPENED]}/reopen"), 200)
     )
     return files
+
+
+def booking_actions(committed_db: CommittedDb, api: Any) -> dict[str, str]:
+    """The Holds page's actions (D43, D46): the approval's hold confirmed, then
+    cancelled; a second hold (inserted: the demo makes only one) released; a release
+    of a confirmed booking refused."""
+
+    def answer(response: Any, status_code: int) -> Any:
+        assert response.status_code == status_code, response.text
+        return response.json()
+
+    [held] = [b for b in answer(api.get("/api/holds", params={"status": "hold"}), 200)]
+    conn = committed_db.connect()
+    second = committed_db.rows(conn).booking(status="hold", expires_at=AT + timedelta(hours=48))
+    conn.commit()
+
+    def post(path: str) -> Any:
+        return api.post(f"/api/bookings/{path}")
+
+    return {
+        "bookingConfirmed.ts": render("BookingMoved", answer(post(f"{held['id']}/confirm"), 200)),
+        "bookingRefused.ts": render("ActionError", answer(post(f"{held['id']}/release"), 409)),
+        "bookingCancelled.ts": render("BookingMoved", answer(post(f"{held['id']}/cancel"), 200)),
+        "bookingReleased.ts": render("BookingMoved", answer(post(f"{second}/release"), 200)),
+    }
 
 
 def test_the_ui_fixtures_are_the_api_s_current_answers(

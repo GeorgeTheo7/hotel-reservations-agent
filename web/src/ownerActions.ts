@@ -2,7 +2,7 @@
 // action (D84 (4)); this module only sends them and words the answers for the owner.
 import { ApiError, NoAnswer, call } from "./api";
 import { hotelTime } from "./emails";
-import type { ActionError, ActionWarning, ApproveResult, DraftOffer, EditResult } from "./types";
+import type { ActionError, ActionWarning, ApproveResult, Booking, DraftOffer, EditResult } from "./types";
 
 export const HOLD_HOURS = 48; // D9: a hold lasts 48 h from approval
 
@@ -64,4 +64,45 @@ export function refusal(error: unknown): string {
     default:
       return "This action is no longer possible: the email changed meanwhile. Its current state is shown.";
   }
+}
+
+// --- bookings (the Holds page) ---------------------------------------------------------
+
+export async function fetchHolds(): Promise<Booking[]> {
+  return (await call("GET", "/holds")) as Booking[];
+}
+
+/** hold -> confirmed: the deposit arrived (D43). */
+export async function confirmHold(bookingId: number): Promise<void> {
+  await call("POST", `/bookings/${String(bookingId)}/confirm`);
+}
+
+/** hold -> cancelled (D46). */
+export async function releaseHold(bookingId: number): Promise<void> {
+  await call("POST", `/bookings/${String(bookingId)}/release`);
+}
+
+/** confirmed -> cancelled (D46). */
+export async function cancelBooking(bookingId: number): Promise<void> {
+  await call("POST", `/bookings/${String(bookingId)}/cancel`);
+}
+
+const EURO = new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" });
+
+export function euros(cents: number): string {
+  return EURO.format(cents / 100);
+}
+
+/** "Guest, room 3 (Sea View Double), 2027-06-10 to 2027-06-14": what a booking question names. */
+export function bookingLabel(b: Booking): string {
+  const guest = b.guest_address ?? "a booking without an email";
+  return `${guest}, room ${String(b.room_id)} (${b.room_type_name}), ${b.check_in} to ${b.check_out}`;
+}
+
+/** Why a booking action was refused; the list reloads after it. */
+export function bookingRefusal(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409)
+    return "This booking changed meanwhile (confirmed, released or expired by another action). The list shows it as it is now.";
+  if (error instanceof ApiError && error.status === 404) return "This booking no longer exists.";
+  return refusal(error);
 }
