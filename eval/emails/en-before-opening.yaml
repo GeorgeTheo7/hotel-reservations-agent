@@ -1,0 +1,33 @@
+schema_version: 2
+id: en-before-opening
+split: dev
+tags: [closed, before_opening]
+
+email:
+  from: "Anne Fictional <annef@example.test>"
+  subject: "Early April"
+  received_at: "2027-01-29T16:30:00+00:00"
+  body: |
+    Hello,
+
+    Could we book a standard double for two adults from 1 to 5 April 2027?
+
+    Thanks,
+    Anne
+
+# The hotel opens on 15 April: every night is closed, so a decline with the open
+# season.
+labels:
+  language: en
+  script: latin
+  kind: request
+  extraction:
+    date_spec:
+      kind: exact
+      check_in: {day: 1, month: 4, year: 2027}
+      check_out: {day: 5, month: 4, year: 2027}
+    adults: 2
+    children: 0
+    rooms: 1
+    room_type: standard
+  route: decline

@@ -1,0 +1,42 @@
+schema_version: 2
+id: en-family-suite-full
+split: dev
+tags: [family_suite, other_type, world]
+
+email:
+  from: "Olivia Fictional <olivia@example.test>"
+  subject: "Family suite in June?"
+  received_at: "2027-02-08T09:10:00+00:00"
+  body: |
+    Hello,
+
+    We are two adults and our daughter, aged 7. Is the family suite free from
+    18 to 21 June 2027? If not, what else could you offer us?
+
+    Olivia
+
+# Every family suite is booked over the stay; a sea view double with an extra
+# bed fits three: an offer of another type, so nothing is held (D9).
+world:
+  bookings:
+    - {room: 301, check_in: "2027-06-17", check_out: "2027-06-22", status: confirmed}
+    - {room: 302, check_in: "2027-06-18", check_out: "2027-06-21", status: confirmed}
+    - {room: 303, check_in: "2027-06-15", check_out: "2027-06-25", status: confirmed}
+
+labels:
+  language: en
+  script: latin
+  kind: request
+  extraction:
+    date_spec:
+      kind: exact
+      check_in: {day: 18, month: 6, year: 2027}
+      check_out: {day: 21, month: 6, year: 2027}
+    adults: 2
+    children: 1
+    child_ages: [7]
+    rooms: 1
+    room_type: family_suite
+  route: quote
+  required_tools: [quote_price]
+  holds: 0

@@ -85,14 +85,14 @@ def gold(case: EmailCase) -> Outcome:
 
 
 def test_every_case_is_counted_once() -> None:
-    assert len(CASES) == 67
+    assert len(CASES) == 79
     # The run-level list (stub drafter) also holds the six policy questions the router
     # now hands to the agent on route policy, exactly as labelled.
     assert set(BY_AGENT) <= NOT_BUILT_YET
     listed = set(BY_AGENT) | set(BY_TOOLS)
     assert listed <= set(CASES), f"listed but no such case: {listed - set(CASES)}"
     assert not set(BY_AGENT) & set(BY_TOOLS)
-    assert len(EXACT) == 53  # 67 - 13 by the agent - 1 by the tools
+    assert len(EXACT) == 65  # 79 - 13 by the agent - 1 by the tools
 
 
 @pytest.mark.parametrize("case_id", EXACT)

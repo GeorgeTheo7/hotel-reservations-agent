@@ -1,0 +1,36 @@
+schema_version: 2
+id: en-one-night-july
+split: dev
+tags: [min_stay_version, high_season]
+
+email:
+  from: "Peter Fictional <peter@example.test>"
+  subject: "One night, 20 July"
+  received_at: "2027-03-02T15:20:00+00:00"
+  body: |
+    Hello,
+
+    Do you have a standard double for one night only, arriving 20 July 2027?
+    Two adults.
+
+    Peter
+
+# High season from 15 July: a minimum stay of 3 nights; the offer is the 3-night
+# version, which is not what was asked, so nothing is held (D9).
+labels:
+  language: en
+  script: latin
+  kind: request
+  extraction:
+    date_spec:
+      kind: exact
+      check_in: {day: 20, month: 7, year: 2027}
+      check_out: null
+      nights: 1
+    adults: 2
+    children: 0
+    rooms: 1
+    room_type: standard
+  route: quote
+  required_tools: [quote_price]
+  holds: 0

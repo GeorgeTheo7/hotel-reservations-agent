@@ -1,0 +1,25 @@
+schema_version: 2
+id: el-policy-smoking
+split: held_out
+tags: [policy_question, smoking]
+
+email:
+  from: "Nikos Fictional <nikosf@example.test>"
+  subject: "Κάπνισμα"
+  received_at: "2027-03-04T21:10:00+00:00"
+  body: |
+    Καλησπέρα,
+
+    Επιτρέπεται το κάπνισμα στο μπαλκόνι του δωματίου;
+
+    Ευχαριστώ,
+    Νίκος
+
+labels:
+  language: el
+  script: greek
+  kind: question
+  extraction: null
+  route: policy
+  required_tools: [search_policies]
+  policy_ids: [smoking]

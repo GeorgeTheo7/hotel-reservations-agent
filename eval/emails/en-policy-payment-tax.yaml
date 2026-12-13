@@ -1,0 +1,26 @@
+schema_version: 2
+id: en-policy-payment-tax
+split: dev
+tags: [policy_question, payment, city_tax]
+
+email:
+  from: "Laura Fictional <laura@example.test>"
+  subject: "Paying for our stay"
+  received_at: "2027-02-05T11:00:00+00:00"
+  body: |
+    Hello,
+
+    Before we book: which payment methods do you accept, and is the city tax
+    included in your prices or paid separately?
+
+    Kind regards,
+    Laura
+
+labels:
+  language: en
+  script: latin
+  kind: question
+  extraction: null
+  route: policy
+  required_tools: [search_policies]
+  policy_ids: [payment-methods, city-tax]

@@ -1,0 +1,36 @@
+schema_version: 2
+id: el-family-suite-august
+split: dev
+tags: [family_suite, children_ages, high_season]
+
+email:
+  from: "Sofia Fictional <sofia@example.test>"
+  subject: "Οικογενειακή σουίτα τον Αύγουστο"
+  received_at: "2027-01-22T10:15:00+00:00"
+  body: |
+    Καλημέρα σας,
+
+    Είμαστε δύο ενήλικες με δύο παιδιά, 6 και 9 ετών. Θα θέλαμε την
+    οικογενειακή σουίτα από 3 έως 10 Αυγούστου 2027.
+    Ποια θα ήταν η τιμή;
+
+    Ευχαριστώ,
+    Σοφία
+
+labels:
+  language: el
+  script: greek
+  kind: request
+  extraction:
+    date_spec:
+      kind: exact
+      check_in: {day: 3, month: 8, year: 2027}
+      check_out: {day: 10, month: 8, year: 2027}
+    adults: 2
+    children: 2
+    child_ages: [6, 9]
+    rooms: 1
+    room_type: family_suite
+  route: quote
+  required_tools: [quote_price]
+  holds: 1

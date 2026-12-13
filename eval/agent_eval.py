@@ -41,6 +41,7 @@ import anemos.db.scratch as scratch
 from anemos.agent.loop import MAX_CALLS, first_message
 from anemos.agent.tools import TOOLS_BY_ROUTE
 from anemos.agent_evaluation import (
+    HELD_ROOMS_SQL,
     AgentCase,
     DraftCall,
     MarksError,
@@ -299,8 +300,7 @@ def collect(conn: Conn, case: EmailCase, email_id: int, model: str) -> AgentCase
     """Everything the bar and the report read, from what the run left behind."""
     labels = case.labels
     status, codes, route, holds, body, draft_id = conn.execute(
-        "SELECT e.status, e.reason_codes, d.route,"
-        " (SELECT count(*) FROM draft_offers o WHERE o.draft_id = d.id AND o.hold),"
+        "SELECT e.status, e.reason_codes, d.route, " + HELD_ROOMS_SQL + ","
         " (SELECT v.body FROM draft_versions v WHERE v.draft_id = d.id AND v.version = 1), d.id"
         " FROM emails e LEFT JOIN drafts d ON d.email_id = e.id WHERE e.id = %s", (email_id,),
     ).fetchone() or (None, None, None, 0, None, None)  # fmt: skip

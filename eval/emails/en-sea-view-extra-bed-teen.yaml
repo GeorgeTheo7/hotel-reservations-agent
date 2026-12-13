@@ -1,0 +1,36 @@
+schema_version: 2
+id: en-sea-view-extra-bed-teen
+split: dev
+tags: [extra_bed, children_ages, low_season]
+
+email:
+  from: "Mark Fictional <markf@example.test>"
+  subject: "Sea view room for three"
+  received_at: "2027-02-03T17:05:00+00:00"
+  body: |
+    Hello,
+
+    My wife and I would like a sea view room from 24 to 28 May 2027, together
+    with our son, who is 14. Can you add an extra bed for him? What would the
+    total be?
+
+    Best wishes,
+    Mark
+
+labels:
+  language: en
+  script: latin
+  kind: request
+  extraction:
+    date_spec:
+      kind: exact
+      check_in: {day: 24, month: 5, year: 2027}
+      check_out: {day: 28, month: 5, year: 2027}
+    adults: 2
+    children: 1
+    child_ages: [14]
+    rooms: 1
+    room_type: sea_view
+  route: quote
+  required_tools: [quote_price]
+  holds: 1

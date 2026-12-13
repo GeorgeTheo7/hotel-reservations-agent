@@ -1,0 +1,33 @@
+schema_version: 2
+id: el-dates-day-month
+split: held_out
+tags: [ambiguous_date_order, numeric_dates]
+
+email:
+  from: "Vasiliki Fictional <vasiliki@example.test>"
+  subject: "Διαθεσιμότητα Μαΐου"
+  received_at: "2027-01-27T08:50:00+00:00"
+  body: |
+    Καλημέρα,
+
+    Έχετε ελεύθερο δίκλινο για δύο άτομα 12/5 - 16/5;
+
+    Βασιλική
+
+# D37 as implemented: each date is checked on its own. 12/5 has two real readings
+# (12 May, 5 December), so the code asks (NEEDS_INFO), although 16/5 settles the
+# range (NOTES 2026-12-13: a candidate for later). 16/5 has one reading only.
+labels:
+  language: el
+  script: greek
+  kind: request
+  extraction:
+    date_spec:
+      kind: exact
+      check_in: {day: 12, month: 5, year: null, ambiguous_order: true}
+      check_out: {day: 16, month: 5, year: null, ambiguous_order: false}
+    adults: 2
+    children: 0
+    rooms: 1
+    room_type: null
+  route: ask_info

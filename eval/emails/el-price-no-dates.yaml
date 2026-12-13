@@ -1,0 +1,27 @@
+schema_version: 2
+id: el-price-no-dates
+split: dev
+tags: [missing_dates, missing_party]
+
+email:
+  from: "Dimitra Fictional <dimitra@example.test>"
+  subject: "Τιμές"
+  received_at: "2027-01-19T13:00:00+00:00"
+  body: |
+    Γεια σας,
+
+    Πόσο κοστίζει ένα δίκλινο το καλοκαίρι;
+
+    Δήμητρα
+
+labels:
+  language: el
+  script: greek
+  kind: request
+  extraction:
+    date_spec: null
+    adults: null
+    children: null
+    rooms: 1
+    room_type: null
+  route: ask_info

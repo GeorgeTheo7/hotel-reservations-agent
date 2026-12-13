@@ -47,6 +47,13 @@ from anemos.guardrails import numbers_from_policies
 from anemos.summary import NO_SUMMARY
 
 WRITE_TOOLS = frozenset({"hold_room", "send_reply"})
+# The label `holds` is the rooms held at approval (docs/email-format.md): the rooms of
+# the held offer, not the number of held offers. A draft `d` is in scope. One shared
+# definition for the gold run (tests/integration/test_run.py) and the evaluation.
+HELD_ROOMS_SQL = (
+    "(SELECT coalesce(sum(q.rooms), 0) FROM draft_offers o JOIN quotes q ON q.id = o.quote_id"
+    " WHERE o.draft_id = d.id AND o.hold)"
+)
 POLICY_RECALL_TARGET = 0.90
 FIRST_DRAFT_TARGET = 0.85
 FALSE_ALARM_TARGET = 0.05

@@ -24,6 +24,7 @@ import psycopg
 import pytest
 from psycopg.rows import TupleRow
 
+from anemos.agent_evaluation import HELD_ROOMS_SQL
 from anemos.clock import FixedClock
 from anemos.email_cases import EmailCase, load_cases
 from anemos.extraction import ExtractionFlag
@@ -116,9 +117,9 @@ def tools_used(committed_db: CommittedDb, email_id: int) -> tuple[list[str], set
 def outcome(committed_db: CommittedDb, email_id: int) -> Outcome:
     status, codes, route, holds = one(
         committed_db,
-        "SELECT e.status, e.reason_codes, d.route,"
-        " (SELECT count(*) FROM draft_offers o WHERE o.draft_id = d.id AND o.hold)"
-        " FROM emails e LEFT JOIN drafts d ON d.email_id = e.id WHERE e.id = %s",
+        "SELECT e.status, e.reason_codes, d.route, "
+        + HELD_ROOMS_SQL
+        + " FROM emails e LEFT JOIN drafts d ON d.email_id = e.id WHERE e.id = %s",
         email_id,
     )
     if status == "set_aside":
@@ -145,7 +146,7 @@ def routed(committed_db: CommittedDb, email_id: int) -> dict[str, Any]:
 
 
 def test_every_case_is_counted_once() -> None:
-    assert len(CASES) == 67 and len(EXACT) == 67
+    assert len(CASES) == 79 and len(EXACT) == 79
 
 
 @pytest.mark.parametrize("case_id", EXACT)

@@ -1,0 +1,35 @@
+schema_version: 2
+id: en-two-children-no-ages
+split: held_out
+tags: [missing_ages]
+
+email:
+  from: "Simon Fictional <simon@example.test>"
+  subject: "Family holiday in July"
+  received_at: "2027-02-24T19:45:00+00:00"
+  body: |
+    Hi there,
+
+    My wife and I are coming with our two children from 5 to 12 July 2027.
+    Do you have something for us, and how much would it be?
+
+    Simon
+
+# Two children without ages: the code asks for them (spec Unmet requests). The
+# first wording, "with the kids" (no count), is quoted for the adults only: a gap,
+# NOTES 2026-12-13, to add as its own case once extraction can say so.
+labels:
+  language: en
+  script: latin
+  kind: request
+  extraction:
+    date_spec:
+      kind: exact
+      check_in: {day: 5, month: 7, year: 2027}
+      check_out: {day: 12, month: 7, year: 2027}
+    adults: 2
+    children: 2
+    child_ages: []
+    rooms: 1
+    room_type: null
+  route: ask_info

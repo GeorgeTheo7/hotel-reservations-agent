@@ -1,0 +1,34 @@
+schema_version: 2
+id: el-greeklish-october-weekend
+split: dev
+tags: [greeklish, low_season, weekend]
+
+email:
+  from: "Giorgos Fictional <giorgos@example.test>"
+  subject: "Savvatokyriako Oktovrio"
+  received_at: "2027-02-11T20:40:00+00:00"
+  body: |
+    Kalispera sas,
+
+    Tha thelame ena diklino standard gia dyo atoma, apo Paraskevi 8
+    Oktovriou ews Kyriaki 10 Oktovriou 2027. Poso kostizei?
+
+    Efxaristw,
+    Giorgos
+
+labels:
+  language: el
+  script: latin
+  kind: request
+  extraction:
+    date_spec:
+      kind: exact
+      check_in: {day: 8, month: 10, year: 2027}
+      check_out: {day: 10, month: 10, year: 2027}
+    adults: 2
+    children: 0
+    rooms: 1
+    room_type: standard
+  route: quote
+  required_tools: [quote_price]
+  holds: 1

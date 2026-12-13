@@ -1,0 +1,36 @@
+schema_version: 2
+id: en-september-two-rooms
+split: dev
+tags: [two_rooms, mid_season]
+
+email:
+  from: "Hannah Fictional <hannah@example.test>"
+  subject: "Two standard rooms in September"
+  received_at: "2027-02-17T12:30:00+00:00"
+  body: |
+    Hi,
+
+    Four friends here, all adults. We'd like two standard double rooms from
+    13 to 17 September 2027. Could you send us a price?
+
+    Thank you,
+    Hannah
+
+# D9: the guest names the type and the number of rooms, and both rooms fit the
+# party: the offer is exactly what was asked, so both rooms are held at approval.
+labels:
+  language: en
+  script: latin
+  kind: request
+  extraction:
+    date_spec:
+      kind: exact
+      check_in: {day: 13, month: 9, year: 2027}
+      check_out: {day: 17, month: 9, year: 2027}
+    adults: 4
+    children: 0
+    rooms: 2
+    room_type: standard
+  route: quote
+  required_tools: [quote_price]
+  holds: 2
