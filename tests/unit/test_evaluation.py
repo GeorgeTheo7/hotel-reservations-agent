@@ -460,7 +460,7 @@ def test_the_95_percent_target_at_32_cases(right: int, passes: bool) -> None:
 
 
 def test_dev_cases_refuse_held_out_and_unknown_ids() -> None:
-    assert {c.split for c in dev_cases(EVAL)} == {"dev"} and len(dev_cases(EVAL)) == 48
+    assert {c.split for c in dev_cases(EVAL)} == {"dev"} and len(dev_cases(EVAL)) == 57
     with pytest.raises(SetError, match="held-out"):
         dev_cases(EVAL, ["fr-request-french"])
     with pytest.raises(SetError, match="no such case"):
