@@ -180,6 +180,25 @@ describe("Edit", () => {
   });
 });
 
+describe("an expired draft says why, whatever the action (D42, D54)", () => {
+  // One body for all three: the API answers every expired draft with `expired()`.
+  const why = "This draft was more than 72 hours old and has expired: nothing was sent, no room was held.";
+
+  it("edit", async () => {
+    show(detailEdited, answer(409, approveExpired), answer(200, detailEdited));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await userEvent.click(button("Save as a new version"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(why);
+  });
+
+  it("reject", async () => {
+    show(detailQuote, answer(409, approveExpired), answer(200, detailQuote));
+    await userEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Reject" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(why);
+  });
+});
+
 describe("Reject, close, reopen", () => {
   it("reject asks first, then rejects", async () => {
     const { sent } = show(detailQuote, answer(200, rejected), answer(200, detailQuote));

@@ -4,7 +4,7 @@ mailbox built from test-email cases: one format, one loader (docs/email-format.m
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -79,6 +79,23 @@ def test_fills_an_inbox_and_a_second_run_stores_nothing(
     conn.commit()
     assert (routed, agents) == (8, 6)
     assert calls == gold_calls > 8
+
+
+def test_a_fresh_demo_has_no_draft_past_72_hours(committed_db: CommittedDb) -> None:
+    """The demo emails keep their pinned received_at (months before AT), but their
+    drafts are made at the run's clock: the owner can act on them for 72 h (D42)."""
+    fill(committed_db.connect, FixedClock(AT))
+    conn = committed_db.connect()
+    row = conn.execute(
+        "SELECT count(*), count(*) FILTER (WHERE created_at = %s),"
+        " (SELECT max(received_at) FROM emails) FROM drafts",
+        (AT,),
+    ).fetchone()
+    conn.commit()
+    assert row is not None
+    drafts, made_now, latest_received = row
+    assert latest_received < AT - timedelta(hours=72)  # the test means something
+    assert drafts == made_now == 5
 
 
 def statuses(committed_db: CommittedDb) -> dict[str, int]:

@@ -718,3 +718,8 @@ Run: `eval/results/20261117T160531Z-agent-dev-gpt-6-luna.json` (commit 260a442, 
 - **Fixtures:** the generator now also makes, through the API and after every screen was captured, an approve with a hold, a reject, a stale approve, an edit with a guardrail warning and its 422, an expired approve (73 h later), an invalidated approve (every room of the offered type booked meanwhile), close and reopen. No pending demo draft holds rooms (its offer is a min-stay one), so the held-room question is tested with `hold: true` set on that fixture's offer.
 - **Found:** `actions.ts` next to `Actions.tsx` breaks on a case-insensitive disk (tsc: "differs only in casing"): the API module is `ownerActions.ts`.
 - **Mutations caught:** approve always confirming the warnings (1 test), the question never naming held rooms (1), a stale edit clearing the editor (1).
+
+## 2026-12-13 · The demo's drafts expired on the owner's database
+- **Found (owner, in the UI):** approve, edit and reject on three demo drafts were refused as expired (D54 worked: no booking, no outbox row). The drafts were made when the demo first ran, 2026-11-18, and the database kept them: 25 days old. A second demo run stores nothing twice, so it cannot refresh them; a reset and a new run gives drafts made at the run's clock.
+- **Tests, no code change:** a fresh demo makes every draft at the run's clock, although the emails keep their pinned received_at months earlier; an expired edit and an expired reject show the reason on screen, as approve did.
+- **Mutations caught:** the demo run at each email's received_at (1 test), the expired reason dropped (3).
